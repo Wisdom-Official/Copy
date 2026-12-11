@@ -102,7 +102,7 @@ function start() {
   const bars = list.map(([name, total]) => {
     const el = document.createElement("div");
     el.className = "item";
-    el.innerHTML = `<div><span>${name}</span><span>0</span></div><i></i>`;
+    el.innerHTML = `<div><span>${name}</span><span>0%</span></div><i></i>`;
     $("items").appendChild(el);
     return { total, num: el.querySelector("div span:last-child"), bar: el.querySelector("i") };
   });
@@ -118,7 +118,7 @@ function start() {
     bars.forEach((b, i) => {
       const q = Math.max(0, Math.min(1, p * bars.length - i));
       b.bar.style.width = q * 100 + "%";
-      b.num.textContent = Math.floor(q * b.total);
+      b.num.textContent = Math.floor(q * 100) + "%";
     });
     const line = document.createElement("div");
     line.textContent = `> block ${++n} 0x${Math.random().toString(16).slice(2, 10)} stored`;
