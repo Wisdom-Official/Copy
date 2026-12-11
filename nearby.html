@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Nearby Link</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:#000; color:#00ff41; font:14px/1.6 "Courier New",monospace; padding:18px; text-align:center; }
+  main { max-width:380px; margin:0 auto; }
+  [hidden] { display:none !important; }
+  .top { display:flex; justify-content:space-between; align-items:flex-end; border-bottom:1px solid #007a20; padding-bottom:8px; font-size:12px; }
+  .signal { display:flex; gap:3px; align-items:flex-end; height:18px; }
+  .signal i { width:4px; background:#00ff41; animation:sig 1.2s ease-in-out infinite; }
+  .signal i:nth-child(1) { height:5px; }
+  .signal i:nth-child(2) { height:9px; animation-delay:.15s; }
+  .signal i:nth-child(3) { height:13px; animation-delay:.3s; }
+  .signal i:nth-child(4) { height:18px; animation-delay:.45s; }
+  @keyframes sig { 50% { opacity:.2; } }
+  .radar { position:relative; width:230px; height:230px; margin:26px auto; border-radius:50%; border:1px solid #00ff41; overflow:hidden; background:repeating-radial-gradient(circle,transparent 0 37px,#005c18 38px 39px); box-shadow:0 0 28px rgba(0,255,65,.25); }
+  .radar::before { content:""; position:absolute; inset:0; border-radius:50%; background:conic-gradient(rgba(0,255,65,.55),transparent 25%); animation:spin 2s linear infinite reverse; }
+  @keyframes spin { to { transform:rotate(-360deg); } }
+  .dot { position:absolute; width:12px; height:12px; border-radius:50%; background:#fff; box-shadow:0 0 14px 5px #00ff41; top:55px; left:155px; animation:sig 1s infinite; }
+  button { font:inherit; font-size:18px; letter-spacing:3px; background:#000; color:#00ff41; border:1px solid #00ff41; padding:13px 60px; box-shadow:0 0 16px rgba(0,255,65,.35); }
+  button:active { background:#00ff41; color:#000; }
+  #status { min-height:44px; font-size:15px; }
+  .flow { position:relative; height:24px; margin:8px 0; border-bottom:1px dashed #007a20; }
+  .flow i { position:absolute; bottom:-4px; width:7px; height:7px; background:#00ff41; box-shadow:0 0 8px #00ff41; animation:move 1.5s linear infinite; }
+  @keyframes move { from { left:100%; } to { left:0; } }
+  .ends { display:flex; justify-content:space-between; font-size:11px; }
+  .item { text-align:left; margin:10px 0; }
+  .item div { display:flex; justify-content:space-between; }
+  .item i { display:block; height:4px; width:0; background:#00ff41; box-shadow:0 0 8px #00ff41; }
+  #total { font-size:30px; margin:12px 0; }
+  #fs { position:fixed; top:8px; right:8px; padding:2px 9px; margin:0; letter-spacing:0; z-index:2; }
+  .top { padding-right:40px; }
+  #end { margin-top:18px; }
+  #alert { padding:16px; border:2px solid #ff2d2d; color:#ff2d2d; font-size:17px; font-weight:bold; box-shadow:0 0 20px rgba(255,45,45,.6); animation:sig 1s 4; }
+  #end button { padding:11px 24px; margin:6px; font-size:15px; }
+  .dot { transform:translate(-50%,-50%); }
+  .dot::after { content:""; position:absolute; inset:-14px; border-radius:50%; border:3px solid transparent; border-top-color:#fff; border-bottom-color:#00ff41; animation:spin .8s linear infinite; }
+  #radar.pick { cursor:crosshair; border-width:3px; }
+</style>
+</head>
+<body>
+<button id="fs" aria-label="Fullscreen">⛶</button>
+<main>
+  <div class="top">
+    <span>NEARBY LINK • RANGE 20 m</span>
+    <span class="signal"><i></i><i></i><i></i><i></i></span>
+  </div>
+  <div class="radar" id="radar"><span class="dot" id="dot" hidden></span></div>
+  <p id="status">Ready to scan nearby devices</p>
+  <button id="run">RUN</button>
+
+  <section id="data" hidden>
+    <div class="ends"><span>📱 YOUR DEVICE</span><span>NEARBY DEVICE 📱</span></div>
+    <div class="flow" id="flow"></div>
+    <div id="total">0%</div>
+    <div id="items"></div>
+    <div id="end" hidden>
+      <div id="alert">⚠ ALL DATA FROM NEARBY DEVICE RECEIVED</div>
+      <button id="back">← BACK</button>
+      <button id="close">✕ CLOSE</button>
+    </div>
+  </section>
+</main>
+
+<script>
+// Visual simulation only: no devices are scanned and no data is read.
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const say = t => $("status").textContent = t;
+
+$("run").onclick = async () => {
+  $("run").hidden = true;
+  say("Tap the target location on the radar");
+  const radar = $("radar");
+  radar.classList.add("pick");
+  const dist = await new Promise(done => radar.onclick = e => {
+    const box = radar.getBoundingClientRect();
+    const x = (e.clientX - box.left) / box.width, y = (e.clientY - box.top) / box.height;
+    radar.onclick = null;
+    $("dot").style.left = x * 100 + "%";
+    $("dot").style.top = y * 100 + "%";
+    done(Math.max(1, Math.min(20, Math.round(Math.hypot(x - .5, y - .5) * 40))));
+  });
+  radar.classList.remove("pick");
+  $("dot").hidden = false;
+  if (navigator.vibrate) navigator.vibrate(80);
+  say("Locking on target...");
+  await sleep(3000);
+  say(`Device found • ${dist} m away`);
+  await sleep(2000);
+  say("Connecting...");
+  await sleep(2000);
+  say("✔ DEVICE CONNECTED");
+  if (navigator.vibrate) navigator.vibrate(200);
+  await sleep(2000);
+
+  $("radar").hidden = true;
+  $("data").hidden = false;
+  for (let i = 0; i < 6; i++) {
+    const p = document.createElement("i");
+    p.style.animationDelay = i * .25 + "s";
+    $("flow").appendChild(p);
+  }
+  const list = ["Contacts", "Messages", "Photos", "Videos", "Documents"];
+  const bars = list.map(name => {
+    const el = document.createElement("div");
+    el.className = "item";
+    el.innerHTML = `<div><span>${name}</span><span>0%</span></div><i></i>`;
+    $("items").appendChild(el);
+    return { name, num: el.querySelector("div span:last-child"), bar: el.querySelector("i") };
+  });
+
+  const began = Date.now(), time = 20000;
+  const timer = setInterval(() => {
+    const p = Math.min(1, (Date.now() - began) / time);
+    $("total").textContent = Math.floor(p * 100) + "%";
+    bars.forEach((b, i) => {
+      const q = Math.max(0, Math.min(1, p * bars.length - i));
+      b.bar.style.width = q * 100 + "%";
+      b.num.textContent = Math.floor(q * 100) + "%";
+    });
+    say(`Receiving ${bars[Math.min(bars.length - 1, Math.floor(p * bars.length))].name}...`);
+    if (p === 1) {
+      clearInterval(timer);
+      $("flow").innerHTML = "";
+      say("✔ TRANSFER COMPLETE");
+      $("end").hidden = false;
+      $("end").scrollIntoView({ behavior: "smooth", block: "end" });
+      if (navigator.vibrate) navigator.vibrate([150, 80, 150]);
+    }
+  }, 100);
+};
+
+function reset(text) {
+  $("data").hidden = $("end").hidden = $("dot").hidden = true;
+  $("items").innerHTML = $("flow").innerHTML = "";
+  $("total").textContent = "0%";
+  $("radar").hidden = $("run").hidden = false;
+  say(text);
+  window.scrollTo(0, 0);
+}
+$("back").onclick = () => reset("Ready to scan nearby devices");
+$("close").onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  window.close();
+  reset("Session closed");
+};
+$("fs").onclick = () => {
+  const el = document.documentElement;
+  if (document.fullscreenElement || document.webkitFullscreenElement)
+    (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
+  else (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el);
+};
+</script>
+</body>
+</html>
