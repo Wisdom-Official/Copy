@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Secure Scanner</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:#000; color:#00ff41; font:14px/1.6 "Courier New",monospace; padding:18px; text-align:center; }
+  main { max-width:380px; margin:0 auto; }
+  section[hidden], video[hidden], p[hidden] { display:none; }
+  .frame { position:relative; width:100%; aspect-ratio:1; border:1px solid #007a20; margin:20px 0; overflow:hidden; box-shadow:0 0 24px rgba(0,255,65,.2); }
+  .frame video { width:100%; height:100%; object-fit:cover; }
+  .frame::after { content:""; position:absolute; left:0; right:0; height:3px; background:#00ff41; box-shadow:0 0 14px 4px #00ff41; animation:sweep 1.8s ease-in-out infinite alternate; }
+  @keyframes sweep { from { top:0; } to { top:calc(100% - 3px); } }
+  button { font:inherit; background:#000; color:#00ff41; border:1px solid #00ff41; padding:12px 26px; }
+  .ring { width:190px; height:190px; border-radius:50%; margin:24px auto; display:grid; place-items:center; background:conic-gradient(#00ff41 var(--p,0%),#032b0c 0); }
+  .ring b { width:164px; height:164px; border-radius:50%; background:#000; display:grid; place-items:center; font-size:34px; }
+  .item { text-align:left; margin:10px 0; }
+  .item div { display:flex; justify-content:space-between; }
+  .item i { display:block; height:4px; width:0; background:#00ff41; }
+  #log { height:90px; overflow:hidden; text-align:left; color:#007a20; font-size:11px; }
+  #reveal { margin-top:20px; color:#fff; font-size:16px; }
+</style>
+</head>
+<body>
+<main>
+  <section id="start">
+    <h2>SECURE QR SCANNER</h2>
+    <div class="frame"><video id="video" playsinline muted hidden></video></div>
+    <button id="btn">SCAN QR CODE</button>
+    <p id="msg"></p>
+  </section>
+
+  <section id="run" hidden>
+    <h3 id="title">STORING DATA...</h3>
+    <div class="ring" id="ring"><b id="pct">0%</b></div>
+    <div id="items"></div>
+    <div id="log"></div>
+    <p id="reveal" hidden>😄 Relax, it was a prank! No data was copied or stored.</p>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const video = $("video"), canvas = document.createElement("canvas");
+let stream;
+
+$("btn").onclick = async () => {
+  $("btn").disabled = true;
+  try {
+    if (!window.jsQR) throw new Error();
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    video.srcObject = stream;
+    video.hidden = false;
+    await video.play();
+    $("msg").textContent = "Point the camera at a QR code";
+    tick();
+  } catch (e) {
+    $("msg").textContent = "Camera not available. Allow camera access and try again.";
+    $("btn").disabled = false;
+  }
+};
+
+function tick() {
+  if (video.videoWidth) {
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const g = canvas.getContext("2d", { willReadFrequently: true });
+    g.drawImage(video, 0, 0);
+    const d = g.getImageData(0, 0, canvas.width, canvas.height);
+    if (jsQR(d.data, d.width, d.height)) return start();
+  }
+  requestAnimationFrame(tick);
+}
+
+function start() {
+  stream.getTracks().forEach(t => t.stop());
+  if (navigator.vibrate) navigator.vibrate(200);
+  $("start").hidden = true;
+  $("run").hidden = false;
+
+  // All values below are made up; nothing is read from the phone.
+  const list = [["Contacts", 486], ["Photos", 2314], ["Messages", 8952], ["Videos", 173], ["Files", 641]];
+  const bars = list.map(([name, total]) => {
+    const el = document.createElement("div");
+    el.className = "item";
+    el.innerHTML = `<div><span>${name}</span><span>0</span></div><i></i>`;
+    $("items").appendChild(el);
+    return { total, num: el.querySelector("div span:last-child"), bar: el.querySelector("i") };
+  });
+
+  const began = Date.now(), time = 12000;
+  let n = 0;
+  const timer = setInterval(() => {
+    const p = Math.min(1, (Date.now() - began) / time);
+    $("pct").textContent = Math.floor(p * 100) + "%";
+    $("ring").style.setProperty("--p", p * 100 + "%");
+    bars.forEach((b, i) => {
+      const q = Math.max(0, Math.min(1, p * bars.length - i));
+      b.bar.style.width = q * 100 + "%";
+      b.num.textContent = Math.floor(q * b.total);
+    });
+    const line = document.createElement("div");
+    line.textContent = `> block ${++n} 0x${Math.random().toString(16).slice(2, 10)} stored`;
+    $("log").prepend(line);
+    if (p === 1) {
+      clearInterval(timer);
+      $("title").textContent = "DATA STORED ✔";
+      setTimeout(() => { $("reveal").hidden = false; $("reveal").scrollIntoView({ behavior: "smooth" }); }, 4000);
+    }
+  }, 100);
+}
+</script>
+</body>
+</html>
