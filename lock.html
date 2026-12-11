@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Secure Content</title>
+<style>
+  :root { --g:#00ff41; --r:#ff2a2a; --bg:#000; }
+  * { box-sizing:border-box; -webkit-user-select:none; user-select:none; }
+  html,body { margin:0; height:100%; background:var(--bg); color:#e8e8e8; font-family:"Courier New",monospace; overflow:hidden; }
+
+  /* ---------- Gate ---------- */
+  #gate { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:#0d1117; font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif; padding:20px; }
+  .gcard { max-width:400px; width:100%; text-align:center; background:#161b22; border:1px solid #2a313c; border-radius:14px; padding:34px 24px; }
+  .gcard h1 { font-size:19px; margin:14px 0 8px; font-weight:600; }
+  .gcard p { color:#8b949e; font-size:14px; line-height:1.55; margin:0 0 22px; }
+  .gcard button { width:100%; padding:13px; font-size:15px; font-weight:600; border:0; border-radius:10px; background:#2f81f7; color:#fff; cursor:pointer; }
+  .ring { width:38px; height:38px; margin:0 auto; border:3px solid #2a313c; border-top-color:#2f81f7; border-radius:50%; animation:rot .9s linear infinite; }
+  @keyframes rot { to { transform:rotate(360deg); } }
+
+  /* ---------- Lock screen ---------- */
+  #lock { position:fixed; inset:0; display:none; background:#000; z-index:9000; }
+  canvas#rain { position:absolute; inset:0; width:100%; height:100%; opacity:.35; }
+  #lock::after { content:""; position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0,rgba(0,0,0,.22) 1px,transparent 1px,transparent 3px); }
+  #frame { position:absolute; inset:0; border:4px solid var(--g); animation:frameflash 1s steps(1) infinite; pointer-events:none; z-index:3; }
+  @keyframes frameflash { 0%,100% { border-color:var(--r); box-shadow:inset 0 0 60px rgba(255,42,42,.45); } 50% { border-color:var(--g); box-shadow:inset 0 0 60px rgba(0,255,65,.35); } }
+  #wrap { position:relative; z-index:2; height:100%; display:flex; flex-direction:column; padding:max(14px,env(safe-area-inset-top)) 16px 14px; gap:10px; }
+  #alert { text-align:center; font-weight:700; letter-spacing:2px; font-size:clamp(15px,3.6vw,26px); color:var(--r); text-shadow:0 0 12px var(--r); animation:blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { color:var(--g); text-shadow:0 0 12px var(--g); } }
+  #sub { text-align:center; color:#cfd8cf; font-size:clamp(11px,2.6vw,14px); letter-spacing:1px; }
+  #main { flex:1; min-height:0; display:grid; grid-template-columns:1fr 1.2fr; gap:14px; }
+  @media (max-width:760px) { #main { grid-template-columns:1fr; grid-template-rows:auto 1fr auto; } }
+  .panel { background:rgba(0,0,0,.72); border:1px solid #1f3d27; padding:10px; overflow:hidden; display:flex; flex-direction:column; min-height:0; }
+  .panel h3 { margin:0 0 8px; font-size:12px; letter-spacing:2px; color:var(--g); }
+  .row { display:flex; align-items:center; gap:8px; font-size:12px; margin:5px 0; }
+  .row .n { width:42%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .b { flex:1; height:8px; border:1px solid #2b4a33; }
+  .row .b i { display:block; height:100%; width:0; background:var(--r); box-shadow:0 0 8px var(--r); transition:background .3s; }
+  .row .b i.done { background:var(--g); box-shadow:0 0 8px var(--g); }
+  .row .p { width:44px; text-align:right; }
+  #log { flex:1; min-height:0; overflow:hidden; font-size:12px; line-height:1.5; display:flex; flex-direction:column; justify-content:flex-end; }
+  #log div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ok { color:var(--g); } .bad { color:var(--r); }
+  #center { display:flex; align-items:center; justify-content:center; gap:14px; flex-direction:column; }
+  #clock { position:relative; width:clamp(130px,30vw,190px); height:clamp(130px,30vw,190px); }
+  #clock svg { width:100%; height:100%; transform:rotate(-90deg); }
+  #clock circle { fill:none; stroke-width:8; }
+  #clock .t { stroke:#222; }
+  #clock .v { stroke:var(--r); stroke-linecap:round; stroke-dasharray:314; stroke-dashoffset:0; filter:drop-shadow(0 0 6px var(--r)); }
+  #num { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:clamp(38px,9vw,60px); font-weight:700; color:#fff; text-shadow:0 0 14px var(--r); }
+  #lbl { font-size:12px; letter-spacing:3px; color:#ddd; text-align:center; }
+  #stats { display:flex; gap:16px; flex-wrap:wrap; justify-content:center; font-size:11px; color:#9fb3a3; }
+  #foot { text-align:center; font-size:11px; letter-spacing:1px; color:#bbb; }
+  #cover { position:absolute; inset:0; z-index:5; background:rgba(0,0,0,.92); display:none; align-items:center; justify-content:center; text-align:center; color:var(--r); font-size:18px; letter-spacing:2px; padding:20px; }
+
+  /* ---------- End ---------- */
+  #end { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:#0d1117; font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif; padding:20px; text-align:center; color:#c9d1d9; }
+  #end h2 { font-weight:600; margin:0 0 8px; }
+  #end p { color:#8b949e; margin:0; }
+</style>
+</head>
+<body>
+
+<div id="gate">
+  <div class="gcard">
+    <div class="ring"></div>
+    <h1>Secure content is ready</h1>
+    <p>Your session has been prepared. Select Continue to open the protected page.</p>
+    <button id="go">Continue</button>
+  </div>
+</div>
+
+<div id="lock">
+  <canvas id="rain"></canvas>
+  <div id="frame"></div>
+  <div id="wrap">
+    <div id="alert">⚠ SECURITY BREACH DETECTED ⚠</div>
+    <div id="sub">UNAUTHORIZED REMOTE ACCESS · DEVICE LOCKED</div>
+    <div id="main">
+      <div class="panel"><h3>DATA EXTRACTION</h3><div id="rows"></div></div>
+      <div id="center">
+        <div id="clock">
+          <svg viewBox="0 0 120 120"><circle class="t" cx="60" cy="60" r="50"/><circle class="v" id="arc" cx="60" cy="60" r="50"/></svg>
+          <div id="num">20</div>
+        </div>
+        <div id="lbl">SYSTEM LOCKED</div>
+        <div id="stats"><span id="s1"></span><span id="s2"></span><span id="s3"></span></div>
+      </div>
+      <div class="panel"><h3>LIVE ACTIVITY</h3><div id="log"></div></div>
+    </div>
+    <div id="foot">DO NOT POWER OFF · DO NOT CLOSE THIS WINDOW</div>
+  </div>
+  <div id="cover">SESSION INTERRUPTED<br><br><small>RESTORING SECURE VIEW…</small></div>
+</div>
+
+<div id="end"><div><h2>Session closed</h2><p>You may now close this window.</p></div></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const LOCK_SECONDS = 20;
+  let locked = false;
+  const rnd = (a,b) => Math.floor(Math.random()*(b-a+1))+a;
+  const hex = n => Array.from({length:n},()=>rnd(0,15).toString(16)).join("");
+  const ip = () => `${rnd(11,223)}.${rnd(0,255)}.${rnd(0,255)}.${rnd(1,254)}`;
+
+  /* ---------- fullscreen + keyboard lock ---------- */
+  async function ensureFS() {
+    const el = document.documentElement;
+    try {
+      if (!(document.fullscreenElement || document.webkitFullscreenElement)) {
+        await (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+      }
+      if (navigator.keyboard && navigator.keyboard.lock) { try { await navigator.keyboard.lock(); } catch(e){} }
+    } catch (e) {}
+  }
+  function leaveFS() {
+    try { if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); } catch(e){}
+    try { if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch(e){}
+  }
+
+  /* ---------- input blocking while locked ---------- */
+  const block = e => { if (!locked) return; e.preventDefault(); e.stopPropagation(); };
+  ["contextmenu","selectstart","dragstart","wheel","touchmove","keydown","keyup","keypress","dblclick","auxclick"].forEach(t =>
+    document.addEventListener(t, block, { capture:true, passive:false }));
+  ["click","pointerdown","mousedown","touchstart"].forEach(t =>
+    document.addEventListener(t, e => { if (!locked) return; e.preventDefault(); e.stopPropagation(); ensureFS(); }, { capture:true, passive:false }));
+  document.addEventListener("fullscreenchange", () => {
+    if (!locked) return;
+    const out = !document.fullscreenElement;
+    $("cover").style.display = out ? "flex" : "none";
+  });
+
+  /* ---------- matrix rain ---------- */
+  const cv = $("rain"), cx = cv.getContext("2d");
+  let cols = [], fs = 16, rainColor = "#00ff41", rainTimer;
+  function sizeCanvas() {
+    cv.width = innerWidth; cv.height = innerHeight;
+    cols = Array(Math.ceil(cv.width / fs)).fill(0).map(() => rnd(0, 40));
+  }
+  function drawRain() {
+    cx.fillStyle = "rgba(0,0,0,.08)"; cx.fillRect(0,0,cv.width,cv.height);
+    cx.fillStyle = rainColor; cx.font = fs + "px monospace";
+    cols.forEach((y,i) => {
+      cx.fillText(String.fromCharCode(0x30A0 + rnd(0,95)), i*fs, y*fs);
+      cols[i] = (y*fs > cv.height && Math.random() > .975) ? 0 : y + 1;
+    });
+  }
+  addEventListener("resize", sizeCanvas);
+
+  /* ---------- content ---------- */
+  const CATS = ["Contacts","Photos & Gallery","Messages","Saved Passwords","Browser Cookies","Location History","Clipboard","Device Storage","Social Sessions","Email Accounts"];
+  const rows = CATS.map(n => {
+    const r = document.createElement("div"); r.className = "row";
+    r.innerHTML = `<span class="n">${n}</span><span class="b"><i></i></span><span class="p">0%</span>`;
+    $("rows").appendChild(r);
+    return { bar:r.querySelector("i"), p:r.querySelector(".p"), speed: .55 + Math.random()*.4, v:0 };
+  });
+  const LOGS = [
+    ["Remote session established","ok"], ["Bypassing device firewall","bad"], ["Privilege escalation: granted","bad"],
+    ["Enumerating storage volumes","ok"], ["Indexing contacts database","ok"], ["Keychain vault located","bad"],
+    ["Exporting browser cookies","ok"], ["Capturing session tokens","bad"], ["Reading location history","ok"],
+    ["Encrypting payload (AES-256)","ok"], ["Uploading packet to node","bad"], ["Disabling security services","bad"],
+    ["Cloning message archive","ok"], ["Harvesting saved credentials","bad"], ["Mapping local network","ok"],
+    ["Transfer integrity check","ok"], ["Clearing activity traces","bad"]
+  ];
+  function addLog() {
+    const [t, c] = LOGS[rnd(0, LOGS.length-1)];
+    const d = document.createElement("div"); d.className = c;
+    d.textContent = `[${hex(4)}] ${t} ${c === "bad" ? "→ " + ip() : "... OK"}`;
+    const log = $("log"); log.appendChild(d);
+    while (log.children.length > 40) log.removeChild(log.firstChild);
+  }
+
+  /* ---------- run the lock ---------- */
+  async function start() {
+    await ensureFS();
+    locked = true;
+    $("gate").style.display = "none";
+    $("lock").style.display = "block";
+    sizeCanvas();
+    rainTimer = setInterval(drawRain, 45);
+
+    const dev = (navigator.platform || "Device") + " · " + screen.width + "×" + screen.height;
+    $("s1").textContent = "NODE " + ip();
+    $("s2").textContent = dev.toUpperCase();
+    let sent = 0;
+
+    const t0 = Date.now(), arc = $("arc"), num = $("num");
+    let lastLog = 0, phase = 0;
+    const tick = setInterval(() => {
+      const el = (Date.now() - t0) / 1000;
+      const left = Math.max(0, LOCK_SECONDS - el);
+      num.textContent = Math.ceil(left);
+      arc.style.strokeDashoffset = 314 * (el / LOCK_SECONDS);
+      rows.forEach(r => {
+        r.v = Math.min(100, r.v + r.speed * (100 / (LOCK_SECONDS * 14)) * (0.6 + Math.random()*0.9));
+        const v = el > LOCK_SECONDS - 1.2 ? 100 : r.v;
+        r.bar.style.width = v + "%"; r.p.textContent = Math.floor(v) + "%";
+        r.bar.classList.toggle("done", v >= 100);
+      });
+      sent += rnd(2, 40) / 10;
+      $("s3").textContent = "UPLOADED " + sent.toFixed(1) + " MB";
+      if (Date.now() - lastLog > 320) { addLog(); lastLog = Date.now(); }
+      const ph = Math.floor(el / 1.5) % 2;
+      if (ph !== phase) { phase = ph; rainColor = ph ? "#ff2a2a" : "#00ff41"; }
+      if (left <= 0) { clearInterval(tick); finish(); }
+    }, 70);
+  }
+
+  function finish() {
+    clearInterval(rainTimer);
+    $("alert").textContent = "TRANSFER COMPLETE";
+    $("sub").textContent = "RELEASING DEVICE LOCK…";
+    $("lbl").textContent = "UNLOCKING";
+    setTimeout(() => {
+      locked = false;
+      leaveFS();
+      $("lock").style.display = "none";
+      $("end").style.display = "flex";
+    }, 1400);
+  }
+
+  $("go").addEventListener("click", start);
+})();
+</script>
+</body>
+</html>
