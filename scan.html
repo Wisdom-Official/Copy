@@ -35,9 +35,9 @@
 <button id="fs" aria-label="Fullscreen">⛶</button>
 <main>
   <section id="start">
-    <h2>SECURE QR SCANNER</h2>
+    <h2>SECURE SCANNER</h2>
     <div class="frame"><video id="video" playsinline muted hidden></video></div>
-    <button id="btn">SCAN QR CODE</button>
+    <button id="btn">SCAN QR / BARCODE</button>
     <p id="msg"></p>
   </section>
 
@@ -51,20 +51,58 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const video = $("video"), canvas = document.createElement("canvas");
-let stream;
+let stream, detector = null, zxReader = null, found = false, busy = false, lastZx = 0;
+
+// 1) Native BarcodeDetector (QR + all barcode types, Chrome/Android/Edge)
+async function initDetector() {
+  if (!("BarcodeDetector" in window)) return;
+  try {
+    let formats = [];
+    if (BarcodeDetector.getSupportedFormats) formats = await BarcodeDetector.getSupportedFormats();
+    detector = formats.length ? new BarcodeDetector({ formats }) : new BarcodeDetector();
+  } catch (e) { detector = null; }
+}
+
+// 2) ZXing fallback (QR + 1D barcodes) for browsers without BarcodeDetector
+function initZXing() {
+  if (!window.ZXing) return;
+  try {
+    const hints = new Map();
+    hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+    zxReader = new ZXing.MultiFormatReader();
+    zxReader.setHints(hints);
+  } catch (e) { zxReader = null; }
+}
+
+function zxDecode(d) {
+  if (!zxReader) return false;
+  const n = d.width * d.height, lum = new Uint8ClampedArray(n), px = d.data;
+  for (let i = 0, j = 0; i < n; i++, j += 4)
+    lum[i] = (77 * px[j] + 150 * px[j + 1] + 29 * px[j + 2]) >> 8;
+  try {
+    const src = new ZXing.RGBLuminanceSource(lum, d.width, d.height);
+    zxReader.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(src)));
+    return true;
+  } catch (e) { return false; }
+}
 
 $("btn").onclick = async () => {
   $("btn").disabled = true;
   try {
-    if (!window.jsQR) throw new Error();
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    await initDetector();
+    initZXing();
+    if (!detector && !window.jsQR && !zxReader) throw new Error("no decoder");
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } }
+    });
     video.srcObject = stream;
     video.hidden = false;
     await video.play();
-    $("msg").textContent = "Point the camera at a QR code";
+    $("msg").textContent = "Point the camera at a QR code or barcode";
     tick();
   } catch (e) {
     $("msg").textContent = "Camera not available. Allow camera access and try again.";
@@ -79,14 +117,38 @@ $("fs").onclick = () => {
   else (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el);
 };
 
-function tick() {
-  if (video.videoWidth) {
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const g = canvas.getContext("2d", { willReadFrequently: true });
-    g.drawImage(video, 0, 0);
-    const d = g.getImageData(0, 0, canvas.width, canvas.height);
-    if (jsQR(d.data, d.width, d.height)) return start();
+async function tick() {
+  if (found) return;
+  if (video.videoWidth && !busy) {
+    busy = true;
+    try {
+      let hit = false;
+
+      if (detector) {
+        const r = await detector.detect(video);
+        if (r && r.length) hit = true;
+      }
+
+      if (!hit) {
+        const scale = Math.min(1, 800 / video.videoWidth);
+        canvas.width = Math.round(video.videoWidth * scale);
+        canvas.height = Math.round(video.videoHeight * scale);
+        const g = canvas.getContext("2d", { willReadFrequently: true });
+        g.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const d = g.getImageData(0, 0, canvas.width, canvas.height);
+
+        if (window.jsQR && jsQR(d.data, d.width, d.height)) hit = true;
+
+        const now = Date.now();
+        if (!hit && !detector && zxReader && now - lastZx > 120) {
+          lastZx = now;
+          if (zxDecode(d)) hit = true;
+        }
+      }
+
+      if (hit) { found = true; busy = false; return start(); }
+    } catch (e) { /* keep scanning */ }
+    busy = false;
   }
   requestAnimationFrame(tick);
 }
