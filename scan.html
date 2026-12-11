@@ -21,7 +21,13 @@
   .item div { display:flex; justify-content:space-between; }
   .item i { display:block; height:4px; width:0; background:#00ff41; }
   #log { height:90px; overflow:hidden; text-align:left; color:#007a20; font-size:11px; }
-  #reveal { margin-top:20px; color:#fff; font-size:16px; }
+  #stage { min-height:22px; animation:blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity:.5; } }
+  .ring { position:relative; box-shadow:0 0 30px rgba(0,255,65,.25); }
+  .ring::before { content:""; position:absolute; inset:-12px; border-radius:50%; border:2px dashed #007a20; animation:spin 6s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .item i { box-shadow:0 0 8px #00ff41; }
+  body.done #stage, body.done .ring::before { animation:none; }
 </style>
 </head>
 <body>
@@ -35,10 +41,10 @@
 
   <section id="run" hidden>
     <h3 id="title">STORING DATA...</h3>
+    <p id="stage"></p>
     <div class="ring" id="ring"><b id="pct">0%</b></div>
     <div id="items"></div>
     <div id="log"></div>
-    <p id="reveal" hidden>😄 Relax, it was a prank! No data was copied or stored.</p>
   </section>
 </main>
 
@@ -92,10 +98,12 @@ function start() {
     return { total, num: el.querySelector("div span:last-child"), bar: el.querySelector("i") };
   });
 
-  const began = Date.now(), time = 12000;
+  const began = Date.now(), time = 20000;
   let n = 0;
+  const stages = ["Establishing connection", "Authenticating device", "Indexing storage", "Compressing data", "Encrypting packets", "Uploading to server", "Verifying integrity"];
   const timer = setInterval(() => {
     const p = Math.min(1, (Date.now() - began) / time);
+    $("stage").textContent = stages[Math.min(stages.length - 1, Math.floor(p * stages.length))] + "...";
     $("pct").textContent = Math.floor(p * 100) + "%";
     $("ring").style.setProperty("--p", p * 100 + "%");
     bars.forEach((b, i) => {
@@ -109,7 +117,9 @@ function start() {
     if (p === 1) {
       clearInterval(timer);
       $("title").textContent = "DATA STORED ✔";
-      setTimeout(() => { $("reveal").hidden = false; $("reveal").scrollIntoView({ behavior: "smooth" }); }, 4000);
+      $("stage").textContent = "Transfer complete";
+      document.body.classList.add("done");
+      if (navigator.vibrate) navigator.vibrate([150, 80, 150]);
     }
   }, 100);
 }
