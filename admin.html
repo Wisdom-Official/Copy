@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Admin</title>
+<style>
+  * { box-sizing:border-box; }
+  body { font-family:system-ui,sans-serif; background:#111; color:#eee; margin:0; padding:16px; max-width:560px; margin-inline:auto; }
+  h2 { margin-top:0; }
+  input, textarea, button { width:100%; padding:11px; margin:6px 0; border-radius:8px; border:1px solid #444; background:#1c1c1c; color:#eee; font-size:15px; font-family:inherit; }
+  button { background:#00c853; color:#000; border:0; font-weight:600; cursor:pointer; }
+  button.del { background:#c62828; color:#fff; width:auto; padding:6px 12px; margin:0; }
+  .card { background:#1a1a1a; border:1px solid #333; border-radius:10px; padding:12px; margin:10px 0; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  small { color:#999; }
+  #msg { color:#ffb300; min-height:20px; }
+  .hide { display:none; }
+</style>
+</head>
+<body>
+<h2>Admin</h2>
+<div id="msg"></div>
+
+<div id="login">
+  <input id="pass" type="password" placeholder="Password">
+  <button id="loginBtn">Login</button>
+</div>
+
+<div id="panel" class="hide">
+  <div class="card">
+    <input id="code" placeholder="Target ID (ഉദാ: rahul) — ചെറിയ അക്ഷരം, space വേണ്ട">
+    <input id="name" placeholder="പേര്">
+    <input id="place" placeholder="സ്ഥലം">
+    <textarea id="details" rows="5" placeholder="Details (ഓരോ വരിയും പുതിയ ലൈൻ ആയി കാണിക്കും)"></textarea>
+    <button id="saveBtn">Save</button>
+  </div>
+  <button id="logoutBtn" style="background:#444;color:#eee">Logout</button>
+  <h3>Saved targets</h3>
+  <div id="list"></div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, doc, setDoc, deleteDoc, collection, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// ====== ഇവിടെ നിങ്ങളുടെ അഡ്മിൻ പാസ്‌വേഡ് മാറ്റാം ======
+const ADMIN_PASSWORD = "change-me-123";
+// ===================================================
+
+const app = initializeApp({
+  apiKey: "AIzaSyDCdeOsEw6_IkQaMES-YdCh5R3CWhqILUI",
+  authDomain: "result-d1ddc.firebaseapp.com",
+  projectId: "result-d1ddc",
+  storageBucket: "result-d1ddc.firebasestorage.app",
+  messagingSenderId: "9589250968",
+  appId: "1:9589250968:web:cf35482950dcd496bd29ed"
+});
+const db = getFirestore(app);
+const $ = id => document.getElementById(id);
+const msg = t => { $("msg").textContent = t; };
+const clean = s => s.toLowerCase().replace(/\s+/g, "");
+
+function showPanel(on) {
+  $("login").classList.toggle("hide", on);
+  $("panel").classList.toggle("hide", !on);
+  if (on) loadList();
+}
+$("loginBtn").onclick = () => {
+  if ($("pass").value === ADMIN_PASSWORD) { sessionStorage.setItem("adm", "1"); msg(""); showPanel(true); }
+  else msg("തെറ്റായ പാസ്‌വേഡ്");
+};
+$("pass").onkeydown = e => { if (e.key === "Enter") $("loginBtn").click(); };
+$("logoutBtn").onclick = () => { sessionStorage.removeItem("adm"); $("pass").value = ""; showPanel(false); };
+if (sessionStorage.getItem("adm") === "1") showPanel(true);
+
+$("saveBtn").onclick = async () => {
+  const code = clean($("code").value);
+  if (!code) return msg("Target ID വേണം");
+  try {
+    await setDoc(doc(db, "targets", code), {
+      name: $("name").value.trim(),
+      place: $("place").value.trim(),
+      details: $("details").value.trim(),
+      updatedAt: serverTimestamp()
+    });
+    msg("Saved ✔");
+    ["code","name","place","details"].forEach(i => $(i).value = "");
+    loadList();
+  } catch (e) { msg("Error: " + e.code); }
+};
+
+async function loadList() {
+  const list = $("list"); list.innerHTML = "";
+  try {
+    const snap = await getDocs(collection(db, "targets"));
+    snap.forEach(d => {
+      const x = d.data();
+      const el = document.createElement("div"); el.className = "card";
+      el.innerHTML = `<div class="row"><div><b></b><br><small></small></div><button class="del">Delete</button></div>`;
+      el.querySelector("b").textContent = `${d.id} — ${x.name || ""}`;
+      el.querySelector("small").textContent = x.place || "";
+      el.querySelector("button").onclick = async () => {
+        if (confirm("Delete " + d.id + "?")) { await deleteDoc(doc(db, "targets", d.id)); loadList(); }
+      };
+      list.appendChild(el);
+    });
+  } catch (e) { msg("List error: " + e.code); }
+}
+</script>
+</body>
+</html>

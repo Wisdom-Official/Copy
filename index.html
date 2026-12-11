@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Terminal</title>
+<style>
+  :root { --g:#00ff41; --d:#007a20; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:#000; color:var(--g); font-family:"Courier New",monospace; min-height:100%; }
+  body { padding:14px; font-size:14px; }
+  #log { white-space:pre-wrap; word-break:break-word; line-height:1.5; }
+  .dim { color:var(--d); }
+  .err { color:#ff3b3b; }
+  button, input { font-family:inherit; font-size:13px; background:#000; color:var(--g); border:1px solid var(--g); padding:8px 10px; border-radius:2px; }
+  button:active { background:var(--g); color:#000; }
+  input { width:100%; max-width:360px; outline:none; }
+  #ui { margin-top:12px; padding-bottom:60px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(64px,1fr)); gap:6px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; }
+  .bar { width:100%; max-width:360px; height:14px; border:1px solid var(--g); }
+  .bar i { display:block; height:100%; width:0; background:var(--g); }
+  body { text-shadow:0 0 4px rgba(0,255,65,.45); }
+  body::before { content:""; position:fixed; inset:0; pointer-events:none; background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0,rgba(0,0,0,.18) 1px,transparent 1px,transparent 3px); z-index:5; }
+  #hdr { display:flex; justify-content:space-between; font-size:11px; letter-spacing:1px; color:var(--d); border-bottom:1px solid var(--d); padding-bottom:6px; margin-bottom:10px; }
+  button { letter-spacing:.5px; text-shadow:none; transition:background .1s; }
+  button:hover { background:rgba(0,255,65,.15); }
+  .cursor::after { content:"█"; animation:b 1s steps(1) infinite; }
+  @keyframes b { 50% { opacity:0; } }
+</style>
+</head>
+<body>
+<div id="hdr"><span>SHADOW-NET // SECURE CONSOLE</span><span id="clock"></span></div>
+<div id="log"></div>
+<div id="ui"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyDCdeOsEw6_IkQaMES-YdCh5R3CWhqILUI",
+  authDomain: "result-d1ddc.firebaseapp.com",
+  projectId: "result-d1ddc",
+  storageBucket: "result-d1ddc.firebasestorage.app",
+  messagingSenderId: "9589250968",
+  appId: "1:9589250968:web:cf35482950dcd496bd29ed"
+});
+const db = getFirestore(app);
+
+const logEl = document.getElementById("log");
+const ui = document.getElementById("ui");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const rnd = (a,b) => Math.floor(Math.random()*(b-a+1))+a;
+const hex = n => Array.from({length:n},()=>rnd(0,15).toString(16)).join("");
+const ip = () => `${rnd(11,223)}.${rnd(0,255)}.${rnd(0,255)}.${rnd(1,254)}`;
+
+async function say(text, cls="", speed=12) {
+  const line = document.createElement("div");
+  if (cls) line.className = cls;
+  logEl.appendChild(line);
+  for (const ch of text) { line.textContent += ch; if (speed) await sleep(speed); }
+  window.scrollTo(0, document.body.scrollHeight);
+}
+async function noise(n=4) {
+  for (let i=0;i<n;i++) { await say(`[${hex(4)}] ${["handshake","packet","inject","bypass","decrypt"][rnd(0,4)]} ${ip()}:${rnd(20,9999)} ... OK`, "dim", 4); await sleep(rnd(60,200)); }
+}
+function clear() { ui.innerHTML = ""; }
+function wait(render) {
+  return new Promise(res => { clear(); render(res); window.scrollTo(0, document.body.scrollHeight); });
+}
+function buttons(labels, extraClass="row") {
+  return wait(res => {
+    const box = document.createElement("div"); box.className = extraClass;
+    labels.forEach(l => { const b = document.createElement("button"); b.textContent = l; b.onclick = () => res(l); box.appendChild(b); });
+    ui.appendChild(box);
+  });
+}
+function ask(label, ph="") {
+  return wait(res => {
+    const inp = document.createElement("input"); inp.placeholder = ph; inp.autocapitalize="off"; inp.autocomplete="off";
+    const b = document.createElement("button"); b.textContent = "NEXT >";
+    const go = () => res(inp.value.trim());
+    b.onclick = go; inp.onkeydown = e => { if (e.key==="Enter") go(); };
+    const w = document.createElement("div"); w.className="row"; w.style.marginTop="6px";
+    w.append(inp, b);
+    ui.append(w); inp.focus();
+  });
+}
+async function progress(label, ms=3500) {
+  clear();
+  await say(label, "", 8);
+  const bar = document.createElement("div"); bar.className="bar"; const i = document.createElement("i"); bar.appendChild(i); ui.appendChild(bar);
+  const start = Date.now();
+  while (true) {
+    const p = Math.min(100, ((Date.now()-start)/ms)*100);
+    i.style.width = p + "%";
+    if (p >= 100) break;
+    await sleep(50);
+  }
+  clear();
+}
+
+setInterval(() => { document.getElementById("clock").textContent = new Date().toISOString().replace("T"," ").slice(0,19) + " UTC"; }, 1000);
+
+async function main() {
+  await say("SHADOW-NET ACCESS CONSOLE v2.4.1", "", 10);
+  await say("Establishing secure tunnel...", "dim", 8);
+  await noise(3);
+  await say("Tunnel active. Awaiting authorization.", "", 8);
+  await buttons(["[ INITIATE BREACH ]"]);
+
+  // target id
+  await say("\n> TARGET ID REQUIRED", "", 8);
+  const code = (await ask("target", "enter target id")).toLowerCase().replace(/\s+/g,"");
+  await say(`> target: ${code || "unknown"}`, "dim", 6);
+  await say("Scanning network nodes...", "", 8);
+  await noise(5);
+
+  // Stage 1: ~100 node buttons, any click goes next
+  await say("\n> 100 NODES FOUND. SELECT ENTRY NODE:", "", 8);
+  const nodes = Array.from({length:100}, (_,i)=>"N-"+String(i+1).padStart(3,"0"));
+  const n = await buttons(nodes, "grid");
+  await say(`> entry via ${n} ... GRANTED`, "", 8);
+  await noise(3);
+
+  // Stage 2
+  await say("\n> SELECT ATTACK VECTOR:", "", 8);
+  const v = await buttons(["SSH-BRUTE", "SQL-INJECT", "PACKET-SNIFF"]);
+  await say(`> ${v} running...`, "", 8);
+  await progress("Cracking firewall layer 1", 3000);
+  await noise(4);
+
+  // Stage 3: text input
+  await say("\n> FIREWALL KEY REQUIRED (type anything):", "", 8);
+  const k = await ask("key", "key...");
+  await say(`> key accepted: ${k ? "*".repeat(Math.min(k.length,12)) : "********"}`, "", 8);
+  await noise(3);
+
+  // Stage 4
+  await say("\n> SELECT DECRYPTION MODE:", "", 8);
+  const m = await buttons(["AES-256", "RSA-4096", "QUANTUM-X"]);
+  await say(`> ${m} selected`, "", 8);
+  const s2 = await buttons(["CONTINUE", "OVERRIDE", "FORCE"]);
+  await say(`> ${s2} ... OK`, "", 8);
+
+  // Stage 5: text input
+  await say("\n> ENTER ANY COMMAND TO PROCEED:", "", 8);
+  const c = await ask("cmd", "$ command");
+  await say(`$ ${c || "run"}`, "", 8);
+
+  await progress("Extracting database", 4500);
+  await noise(5);
+  await say("\n> DATA RETRIEVED.\n", "", 8);
+
+  // Fetch from Firestore
+  let data = null;
+  try {
+    const snap = await getDoc(doc(db, "targets", code));
+    if (snap.exists()) data = snap.data();
+  } catch (e) { /* ignore */ }
+
+  if (!data) {
+    await say("> NO RECORD FOUND FOR THIS TARGET.", "err", 10);
+    await buttons(["RETRY"]); location.reload(); return;
+  }
+
+  await say("================ TARGET PROFILE ================", "", 6);
+  await say(`NAME    : ${data.name || "-"}`, "", 25);
+  await say(`LOCATION: ${data.place || "-"}`, "", 25);
+  const lines = String(data.details || "").split("\n").filter(Boolean);
+  for (const l of lines) await say(`> ${l}`, "", 25);
+  await say("================================================", "", 6);
+
+  await buttons(["[ CLOSE SESSION ]"]);
+  clear();
+  await say("\n> Wiping session traces...", "", 10);
+  await noise(4);
+  await say("> Connection terminated.", "", 10);
+  await say("> Session ID: " + hex(16).toUpperCase(), "dim", 6);
+}
+main();
+</script>
+</body>
+</html>
