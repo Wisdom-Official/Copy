@@ -28,9 +28,11 @@
   @keyframes spin { to { transform:rotate(360deg); } }
   .item i { box-shadow:0 0 8px #00ff41; }
   body.done #stage, body.done .ring::before { animation:none; }
+  #fs { position:fixed; top:8px; right:8px; padding:2px 9px; z-index:2; }
 </style>
 </head>
 <body>
+<button id="fs" aria-label="Fullscreen">⛶</button>
 <main>
   <section id="start">
     <h2>SECURE QR SCANNER</h2>
@@ -68,6 +70,13 @@ $("btn").onclick = async () => {
     $("msg").textContent = "Camera not available. Allow camera access and try again.";
     $("btn").disabled = false;
   }
+};
+
+$("fs").onclick = () => {
+  const el = document.documentElement;
+  if (document.fullscreenElement || document.webkitFullscreenElement)
+    (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
+  else (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el);
 };
 
 function tick() {
