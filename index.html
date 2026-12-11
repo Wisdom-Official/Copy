@@ -24,6 +24,7 @@
   body { text-shadow:0 0 4px rgba(0,255,65,.45); }
   body::before { content:""; position:fixed; inset:0; pointer-events:none; background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0,rgba(0,0,0,.18) 1px,transparent 1px,transparent 3px); z-index:5; }
   #hdr { display:flex; justify-content:space-between; font-size:11px; letter-spacing:1px; color:var(--d); border-bottom:1px solid var(--d); padding-bottom:6px; margin-bottom:10px; }
+  #fsBtn { padding:2px 8px; margin-left:8px; font-size:13px; }
   button { letter-spacing:.5px; text-shadow:none; transition:background .1s; }
   button:hover { background:rgba(0,255,65,.15); }
   .cursor::after { content:"█"; animation:b 1s steps(1) infinite; }
@@ -31,7 +32,7 @@
 </style>
 </head>
 <body>
-<div id="hdr"><span>SHADOW-NET // SECURE CONSOLE</span><span id="clock"></span></div>
+<div id="hdr"><span>SHADOW-NET // SECURE CONSOLE</span><span><span id="clock"></span> <button id="fsBtn" title="Fullscreen (F)">⛶</button></span></div>
 <div id="log"></div>
 <div id="ui"></div>
 
@@ -102,6 +103,17 @@ async function progress(label, ms=3500) {
   clear();
 }
 
+function toggleFS(forceOn) {
+  const el = document.documentElement;
+  const isFS = document.fullscreenElement || document.webkitFullscreenElement;
+  try {
+    if (!isFS) { (el.requestFullscreen || el.webkitRequestFullscreen || (()=>{})).call(el); }
+    else if (!forceOn) { (document.exitFullscreen || document.webkitExitFullscreen || (()=>{})).call(document); }
+  } catch (e) {}
+}
+document.getElementById("fsBtn").onclick = () => toggleFS();
+document.addEventListener("keydown", e => { if ((e.key === "f" || e.key === "F") && e.target.tagName !== "INPUT") toggleFS(); });
+
 setInterval(() => { document.getElementById("clock").textContent = new Date().toISOString().replace("T"," ").slice(0,19) + " UTC"; }, 1000);
 
 async function main() {
@@ -110,6 +122,7 @@ async function main() {
   await noise(3);
   await say("Tunnel active. Awaiting authorization.", "", 8);
   await buttons(["[ INITIATE BREACH ]"]);
+  toggleFS(true);
 
   // target id
   await say("\n> TARGET ID REQUIRED", "", 8);
