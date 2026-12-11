@@ -27,6 +27,21 @@
   #fsBtn { padding:2px 8px; margin-left:8px; font-size:13px; }
   button { letter-spacing:.5px; text-shadow:none; transition:background .1s; }
   button:hover { background:rgba(0,255,65,.15); }
+  .profile { display:flex; gap:16px; align-items:flex-start; margin:10px 0; padding:12px; border:1px solid var(--d); background:rgba(0,255,65,.04); animation:pin .6s ease-out; }
+  .pinfo { flex:1; min-width:0; }
+  .photo { position:relative; width:120px; height:150px; flex:none; border:1px solid var(--g); overflow:hidden; box-shadow:0 0 14px rgba(0,255,65,.35); }
+  .photo img { width:100%; height:100%; object-fit:cover; filter:grayscale(1) contrast(1.2) brightness(.8) blur(10px) sepia(1) hue-rotate(70deg); animation:reveal 3s ease-out forwards; }
+  .photo .scan { position:absolute; left:0; right:0; height:3px; background:var(--g); box-shadow:0 0 12px 3px var(--g); animation:sweep 1.2s linear 3; opacity:.9; }
+  .photo::after { content:"ID VERIFIED"; position:absolute; bottom:0; left:0; right:0; font-size:10px; text-align:center; background:rgba(0,0,0,.7); padding:2px; letter-spacing:1px; }
+  @keyframes reveal { 0% { filter:grayscale(1) contrast(1.2) brightness(.8) blur(10px) sepia(1) hue-rotate(70deg); } 100% { filter:none; } }
+  @keyframes sweep { 0% { top:-3px; } 100% { top:100%; } }
+  @keyframes pin { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+  .spin { display:inline-block; width:12px; height:12px; border:2px solid var(--d); border-top-color:var(--g); border-radius:50%; animation:rot .7s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes rot { to { transform:rotate(360deg); } }
+  .pct { font-size:12px; margin-top:4px; }
+  .glitch { animation:gl .25s steps(2) 2; }
+  @keyframes gl { 0% { transform:translate(2px,0); color:#fff; } 50% { transform:translate(-2px,1px); } 100% { transform:none; } }
+  @media (max-width:420px) { .profile { flex-direction:column; } .photo { width:100%; height:200px; } }
   .cursor::after { content:"█"; animation:b 1s steps(1) infinite; }
   @keyframes b { 50% { opacity:0; } }
 </style>
@@ -57,10 +72,10 @@ const rnd = (a,b) => Math.floor(Math.random()*(b-a+1))+a;
 const hex = n => Array.from({length:n},()=>rnd(0,15).toString(16)).join("");
 const ip = () => `${rnd(11,223)}.${rnd(0,255)}.${rnd(0,255)}.${rnd(1,254)}`;
 
-async function say(text, cls="", speed=12) {
+async function say(text, cls="", speed=12, parent=logEl) {
   const line = document.createElement("div");
   if (cls) line.className = cls;
-  logEl.appendChild(line);
+  parent.appendChild(line);
   for (const ch of text) { line.textContent += ch; if (speed) await sleep(speed); }
   window.scrollTo(0, document.body.scrollHeight);
 }
@@ -92,15 +107,24 @@ function ask(label, ph="") {
 async function progress(label, ms=3500) {
   clear();
   await say(label, "", 8);
-  const bar = document.createElement("div"); bar.className="bar"; const i = document.createElement("i"); bar.appendChild(i); ui.appendChild(bar);
+  const stat = document.createElement("div"); stat.className = "pct";
+  const bar = document.createElement("div"); bar.className="bar"; const i = document.createElement("i"); bar.appendChild(i);
+  ui.append(stat, bar);
+  const msgs = ["bypassing firewall", "injecting payload", "decrypting packets", "mapping database", "extracting records", "verifying integrity"];
   const start = Date.now();
   while (true) {
     const p = Math.min(100, ((Date.now()-start)/ms)*100);
     i.style.width = p + "%";
+    stat.innerHTML = `<span class="spin"></span>${msgs[Math.min(msgs.length-1, Math.floor(p/17))]}... ${Math.floor(p)}%`;
     if (p >= 100) break;
     await sleep(50);
   }
   clear();
+}
+async function glitch() {
+  document.body.classList.add("glitch");
+  await sleep(500);
+  document.body.classList.remove("glitch");
 }
 
 function toggleFS(forceOn) {
@@ -179,11 +203,25 @@ async function main() {
     await buttons(["RETRY"]); location.reload(); return;
   }
 
+  await glitch();
   await say("================ TARGET PROFILE ================", "", 6);
-  await say(`NAME    : ${data.name || "-"}`, "", 25);
-  await say(`LOCATION: ${data.place || "-"}`, "", 25);
+  const card = document.createElement("div"); card.className = "profile";
+  logEl.appendChild(card);
+  let right = card;
+  if (data.photo) {
+    const ph = document.createElement("div"); ph.className = "photo";
+    const img = document.createElement("img"); img.alt = ""; img.src = data.photo;
+    const scan = document.createElement("div"); scan.className = "scan";
+    ph.append(img, scan);
+    card.appendChild(ph);
+    right = document.createElement("div"); right.className = "pinfo";
+    card.appendChild(right);
+    await sleep(1200);
+  }
+  await say(`NAME    : ${data.name || "-"}`, "", 30, right);
+  await say(`LOCATION: ${data.place || "-"}`, "", 30, right);
   const lines = String(data.details || "").split("\n").filter(Boolean);
-  for (const l of lines) await say(`> ${l}`, "", 25);
+  for (const l of lines) await say(`> ${l}`, "", 25, right);
   await say("================================================", "", 6);
 
   await buttons(["[ CLOSE SESSION ]"]);
